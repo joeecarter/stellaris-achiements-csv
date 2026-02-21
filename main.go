@@ -1,0 +1,151 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strings"
+
+	"github.com/antchfx/htmlquery"
+	"golang.org/x/net/html"
+)
+
+const (
+	baseURL          = "https://stellaris.paradoxwikis.com"
+	achievementsPage = baseURL + "/Achievements"
+
+	xpathRows = "//table[contains(@class,'sortable')]//tr[td]"
+)
+
+type Achievement struct {
+	ImageURL     string `json:"image_url"`
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+	Requirements string `json:"requirements"`
+	Hints        string `json:"hints"`
+	Version      string `json:"version"`
+	Difficulty   string `json:"difficulty"`
+}
+
+func main() {
+	doc, err := fetchDocument()
+	if err != nil {
+		log.Fatalf("failed to fetch document: %v", err)
+	}
+
+	achievements, err := parseAchievements(doc)
+	if err != nil {
+		log.Fatalf("failed to parse achievements: %v", err)
+	}
+
+	if err := outputJSON(achievements); err != nil {
+		log.Fatalf("failed to output JSON: %v", err)
+	}
+}
+
+func fetchDocument() (*html.Node, error) {
+	req, err := http.NewRequest("GET", achievementsPage, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36")
+	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+	req.Header.Set("Accept-Language", "en-US,en;q=0.5")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	return htmlquery.Parse(resp.Body)
+}
+
+func parseAchievements(doc *html.Node) ([]Achievement, error) {
+	rows, err := htmlquery.QueryAll(doc, xpathRows)
+	if err != nil {
+		return nil, fmt.Errorf("querying rows: %w", err)
+	}
+
+	var achievements []Achievement
+	for _, row := range rows {
+		a, err := parseRow(row)
+		if err != nil {
+			return nil, err
+		}
+		if a != nil {
+			achievements = append(achievements, *a)
+		}
+	}
+	return achievements, nil
+}
+
+func parseRow(row *html.Node) (*Achievement, error) {
+	img, err := htmlquery.Query(row, ".//td[1]//a[contains(@class,'image')]/img")
+	if err != nil {
+		return nil, fmt.Errorf("querying image: %w", err)
+	}
+	if img == nil {
+		return nil, nil
+	}
+
+	name, err := queryText(row, ".//td[1]//div[contains(@style,'font-size:larger')]")
+	if err != nil {
+		return nil, fmt.Errorf("querying name: %w", err)
+	}
+	desc, err := queryText(row, ".//td[1]//div[contains(@style,'font-size:smaller')]")
+	if err != nil {
+		return nil, fmt.Errorf("querying description: %w", err)
+	}
+	req, err := queryText(row, ".//td[2]")
+	if err != nil {
+		return nil, fmt.Errorf("querying requirements: %w", err)
+	}
+	hints, err := queryText(row, ".//td[3]")
+	if err != nil {
+		return nil, fmt.Errorf("querying hints: %w", err)
+	}
+	version, err := queryText(row, ".//td[4]")
+	if err != nil {
+		return nil, fmt.Errorf("querying version: %w", err)
+	}
+	difficulty, err := queryText(row, ".//td[5]")
+	if err != nil {
+		return nil, fmt.Errorf("querying difficulty: %w", err)
+	}
+
+	return &Achievement{
+		ImageURL:     baseURL + htmlquery.SelectAttr(img, "src"),
+		Name:         name,
+		Description:  desc,
+		Requirements: req,
+		Hints:        hints,
+		Version:      version,
+		Difficulty:   difficulty,
+	}, nil
+}
+
+func queryText(node *html.Node, xpath string) (string, error) {
+	n, err := htmlquery.Query(node, xpath)
+	if err != nil {
+		return "", err
+	}
+	return innerText(n), nil
+}
+
+func innerText(n *html.Node) string {
+	if n == nil {
+		return ""
+	}
+	return strings.TrimSpace(htmlquery.InnerText(n))
+}
+
+func outputJSON(achievements []Achievement) error {
+	out, err := json.MarshalIndent(achievements, "", "\t")
+	if err != nil {
+		return err
+	}
+	fmt.Println(string(out))
+	return nil
+}
