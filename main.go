@@ -13,19 +13,18 @@ import (
 
 const (
 	baseURL          = "https://stellaris.paradoxwikis.com"
+	xpathRows        = "//table[contains(@class,'sortable')]//tr[td]"
 	achievementsPage = baseURL + "/Achievements"
-
-	xpathRows = "//table[contains(@class,'sortable')]//tr[td]"
 )
 
 type Achievement struct {
-	ImageURL     string `json:"image_url"`
 	Name         string `json:"name"`
+	ImageURL     string `json:"image_url"`
 	Description  string `json:"description"`
 	Requirements string `json:"requirements"`
 	Hints        string `json:"hints"`
-	Version      string `json:"version"`
 	Difficulty   string `json:"difficulty"`
+	Version      string `json:"version"`
 }
 
 func main() {
@@ -122,7 +121,7 @@ func parseRow(row *html.Node) (*Achievement, error) {
 		Requirements: req,
 		Hints:        hints,
 		Version:      version,
-		Difficulty:   difficulty,
+		Difficulty:   expandDifficulty(difficulty),
 	}, nil
 }
 
@@ -132,6 +131,23 @@ func queryText(node *html.Node, xpath string) (string, error) {
 		return "", err
 	}
 	return innerText(n), nil
+}
+
+var difficultyNames = map[string]string{
+	"VE": "Very Easy",
+	"E":  "Easy",
+	"M":  "Medium",
+	"H":  "Hard",
+	"VH": "Very Hard",
+	"I":  "Insane",
+	"UC": "Uncategorized",
+}
+
+func expandDifficulty(abbr string) string {
+	if full, ok := difficultyNames[abbr]; ok {
+		return full
+	}
+	return abbr
 }
 
 func innerText(n *html.Node) string {
