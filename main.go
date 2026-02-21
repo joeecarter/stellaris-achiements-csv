@@ -154,7 +154,23 @@ func innerText(n *html.Node) string {
 	if n == nil {
 		return ""
 	}
-	return strings.TrimSpace(htmlquery.InnerText(n))
+	var sb strings.Builder
+	extractText(n, &sb)
+	return strings.Join(strings.Fields(sb.String()), " ")
+}
+
+func extractText(n *html.Node, sb *strings.Builder) {
+	if n.Type == html.TextNode {
+		sb.WriteString(n.Data)
+		return
+	}
+	if n.Type == html.ElementNode && n.Data == "br" {
+		sb.WriteString(" ")
+		return
+	}
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		extractText(c, sb)
+	}
 }
 
 func outputJSON(achievements []Achievement) error {
