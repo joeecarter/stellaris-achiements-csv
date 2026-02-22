@@ -1,6 +1,8 @@
 # Stellatis Achievements CSV
 Quick script to extract all the achivements off the wiki into csv so you can use it for tracking purposes.
 
+Yes, this was nearly enrirely written via AI.
+
 ## Usage
 
 Fetch achievements as JSON:
@@ -13,5 +15,5 @@ For spreadsheets its recommended to use the tsv format as quite a few of the tex
 
 You can do this with jq:
 ```
-go run ./main.go | jq -r '["name","image_url","description","requirements","hints","difficulty","version"], (.[] | [.name,.image_url,.description,.requirements,.hints,.difficulty,.version]) | @tsv' > achievements.tsv
+go run ./main.go | jq -r '["name","image_url","description","requirements","hints","difficulty","version","dlc"], (.[] | [.name,.image_url,.description,.requirements,.hints,.difficulty,.version,.dlc]) | @tsv' > achievements.tsv
 ```

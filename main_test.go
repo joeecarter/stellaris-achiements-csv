@@ -50,5 +50,8 @@ func TestParseAchievements(t *testing.T) {
 		if a.Version == "" {
 			t.Errorf("achievement %q has empty version", a.Name)
 		}
+		if a.DLC == "" {
+			t.Errorf("achievement %q has empty dlc", a.Name)
+		}
 	}
 }

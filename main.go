@@ -13,18 +13,18 @@ import (
 
 const (
 	baseURL          = "https://stellaris.paradoxwikis.com"
-	xpathRows        = "//table[contains(@class,'sortable')]//tr[td]"
 	achievementsPage = baseURL + "/Achievements"
 )
 
 type Achievement struct {
-	Name         string `json:"name"`
-	ImageURL     string `json:"image_url"`
-	Description  string `json:"description"`
-	Requirements string `json:"requirements"`
-	Hints        string `json:"hints"`
-	Difficulty   string `json:"difficulty"`
-	Version      string `json:"version"`
+	Name         string  `json:"name"`
+	ImageURL     string  `json:"image_url"`
+	Description  string  `json:"description"`
+	Requirements string  `json:"requirements"`
+	Hints        string  `json:"hints"`
+	Difficulty   string  `json:"difficulty"`
+	Version      string  `json:"version"`
+	DLC          string  `json:"dlc"`
 }
 
 func main() {
@@ -62,19 +62,52 @@ func fetchDocument() (*html.Node, error) {
 }
 
 func parseAchievements(doc *html.Node) ([]Achievement, error) {
-	rows, err := htmlquery.QueryAll(doc, xpathRows)
-	if err != nil {
-		return nil, fmt.Errorf("querying rows: %w", err)
+	content, err := htmlquery.Query(doc, "//div[@id='mw-content-text']//div[contains(@class,'mw-parser-output')]")
+	if err != nil || content == nil {
+		content = doc
 	}
 
 	var achievements []Achievement
-	for _, row := range rows {
-		a, err := parseRow(row)
-		if err != nil {
-			return nil, err
+	var currentDLC string
+	inAchievements := false
+
+	for node := content.FirstChild; node != nil; node = node.NextSibling {
+		if node.Type != html.ElementNode {
+			continue
 		}
-		if a != nil {
-			achievements = append(achievements, *a)
+		switch node.Data {
+		case "h2":
+			headline, _ := htmlquery.Query(node, ".//span[contains(@class,'mw-headline')]")
+			inAchievements = strings.Contains(innerText(headline), "List of achievements")
+		case "h3":
+			if !inAchievements {
+				continue
+			}
+			headline, _ := htmlquery.Query(node, ".//span[contains(@class,'mw-headline')]")
+			name := innerText(headline)
+			if strings.EqualFold(name, "base game") {
+				currentDLC = "Base Game"
+			} else if name != "" {
+				currentDLC = name
+			}
+		case "table":
+			if !inAchievements || !strings.Contains(htmlquery.SelectAttr(node, "class"), "sortable") {
+				continue
+			}
+			rows, err := htmlquery.QueryAll(node, ".//tr[td]")
+			if err != nil {
+				return nil, fmt.Errorf("querying rows: %w", err)
+			}
+			for _, row := range rows {
+				a, err := parseRow(row)
+				if err != nil {
+					return nil, err
+				}
+				if a != nil {
+					a.DLC = currentDLC
+					achievements = append(achievements, *a)
+				}
+			}
 		}
 	}
 	return achievements, nil
