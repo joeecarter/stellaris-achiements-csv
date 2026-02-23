@@ -1,7 +1,7 @@
 # Stellatis Achievements CSV
 Quick script to extract all the achivements off the wiki into csv so you can use it for tracking purposes.
 
-Yes, this was nearly enrirely written via AI.
+Yes, this was nearly entirely written via AI.
 
 ## Usage
 
